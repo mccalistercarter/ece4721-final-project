@@ -14,6 +14,7 @@
 #define ACCLEROMETER_PERIOD_MS 	20
 #define BLUETOOTH_PERIOD_MS			10
 #define TEMPERATURE_PERIOD_MS		1000
+#define MAIN_SYSTEM_PERIOD_MS		50
 #define LED_PERIOD_MS						500 		// Debug
 
 // For debugging to confirm the scheudler is running
@@ -24,6 +25,7 @@
 static uint32_t last_accel = 0;
 static uint32_t last_bluetooth = 0;
 static uint32_t last_temperature = 0;
+static uint32_t last_main_system = 0;
 
 // Also debug for the LED
 static uint32_t last_led = 0;
@@ -33,6 +35,8 @@ static uint8_t led_state = 0;
 void Scheduler_Init(void)
 {
 		uint32_t time = System_GetTickCount();
+	
+		last_main_system = time;
 	
 		last_accel = time;
 		last_bluetooth = time;
@@ -49,19 +53,15 @@ void Scheduler_Init(void)
 void Scheduler_Run(void)
 {
 		uint32_t time = System_GetTickCount();
-	
+
+		// Sensors run first so their flags are fresh when the system checks them
 		if ((uint32_t)(time - last_accel) >= ACCLEROMETER_PERIOD_MS)
 		{
 			last_accel = time;
 			// Placeholder: would be updated from the specific subsection
 			// Acclerometer_Update();
 		}
-		if ((uint32_t)(time - last_bluetooth) >= BLUETOOTH_PERIOD_MS)
-		{
-			last_bluetooth = time;
-			// Placeholder
-			// Bluetooth_Update();
-		}
+		
 		if ((uint32_t)(time - last_temperature) >= TEMPERATURE_PERIOD_MS)
 		{
 			last_temperature = time;
@@ -69,11 +69,24 @@ void Scheduler_Run(void)
 			// Temperature_Update();
 		}
 		
-		// Debug to toggle LED every 500ms to ensure this file is running
-		if ((uint32_t)(time - last_led) >= LED_PERIOD_MS)
+		if ((uint32_t)(time - last_main_system) >= MAIN_SYSTEM_PERIOD_MS)
 		{
-			last_led = time;
-			led_state = !led_state;
-			GPIOPinWrite(GPIO_PORTF_BASE, RED_LED, led_state ? RED_LED : 0);
+			last_main_system = time;
+			MainSystem_Update();
 		}
+		
+		if ((uint32_t)(time - last_bluetooth) >= BLUETOOTH_PERIOD_MS)
+		{
+			last_bluetooth = time;
+			// Placeholder
+			// Bluetooth_Update();
+		}
+		
+		// Debug to toggle LED every 500ms to ensure this file is running
+		//if ((uint32_t)(time - last_led) >= LED_PERIOD_MS)
+		//{
+		//	last_led = time;
+		//	led_state = !led_state;
+		//	GPIOPinWrite(GPIO_PORTF_BASE, RED_LED, led_state ? RED_LED : 0);
+		//}
 }
