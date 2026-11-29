@@ -43,6 +43,8 @@
 #include "driverlib/timer.h"
 #include "driverlib/interrupt.h"
 
+#include "temp_sensor.h"
+
 //================  TIMING  ================//
 #define F_CLK        16000000UL                   // default internal osc (no PLL configured)
 #define PERIOD_MS    250UL                        // interrupt (and flag) every 250 ms
@@ -59,12 +61,7 @@
 #define TEMP_ALERT_LOW 		20.0f		// LED lower threshold
 #define N_SAMPLES    		16          // readings averaged per update [noise filtering]
 
-#define BUFFER_VAL      	0.25f 
-
-//================  TEMPERATURE STATES  ================//
-#define STATE_OK     0           // within limits
-#define STATE_COLD   1           // below TEMP_ALERT_LOW
-#define STATE_HOT    2           // above TEMP_ALERT_HIGH
+#define BUFFER_VAL      	0.25f
 
 //================  PINS  ================//
 #define RED_LED   	GPIO_PIN_1		//PF1
