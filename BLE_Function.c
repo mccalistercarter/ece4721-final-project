@@ -25,6 +25,8 @@
 #include "driverlib/uart.h"
 #include "utils/uartstdio.h"
 #include "string.h"
+#include "FlashMem.h"
+#include "BLE_Function.h"
 
 //*****************************************************************************
 // Bluetooth (UART1) - copy this section to use it in your own project, and
@@ -223,15 +225,30 @@ int BT_Talk(char c)
 			{
 				BT_TX_String("Loading Logs...\r\n");
 				delay_ms(15);
+				line_len = 0;
 				return 2;
+			}
+			else if(strcmp(line, "Erase") == 0)
+			{
+				BT_TX_String("Erasing Logs...\r\n");
+				delay_ms(15);
+				line_len = 0;
+				return 3;
+			}
+			else if(strcmp(line, "Test") == 0) //This is for adding test logs
+			{
+				BT_TX_String("Add Test Logs...\r\n");
+				delay_ms(15);
+				line_len = 0;
+				return 4;
 			}
 			else
 			{
-				BT_TX_String("Command Not Recognized\r\n");
+				BT_TX_String("Not Recognized\r\n");
+				line_len = 0;
 				return 0;
 			}
 		}
-		line_len = 0;
 	}
 	else if(line_len < MAX_LINE_LEN - 1)
 	{
@@ -241,12 +258,95 @@ int BT_Talk(char c)
 }
 
 
+void read_logs(void)
+{
+	const LogData *Logs = (const LogData *)FLASH_Address; //Pointer to the array of logs in memory
+	
+	for(uint32_t i=0; i<Max_Logs; i++)
+	{
+				const LogData *current = &Logs[i];
+				
+				//Check if empty location
+				if(is_empty(current))
+				{
+					break;
+				}
+				//ensure terminal value is attached to data
+				char test_msg[Msg_Len+1];
+				uint32_t j;
+				for(j = 0; j< Msg_Len; j++)
+				{
+					test_msg[j] = current->message[j];
+					if(test_msg[j] == '\0')
+					{
+						break;
+					}
+				}
+				test_msg[j] = '\0'; //set to terminal value. Either it wasn't there or it's overwritten
+				BT_Post_Log(current->timestamp, test_msg); 
+				delay_ms(15);
+	}
+	
+	
+}
+
+//function wrapper for the BT_RX_Available so it can work with other sensors in scheduler
+void BT_Incoming_Messages(void)
+{
+		static uint8_t packet[6];          // packet being received
+    static uint32_t count = 0;              // bytes received so far
+		int BT_Return = 1;
+		while(BT_RX_Available())
+		{
+			uint8_t c = BT_RX_Read();
+			// Wait for the '!' that starts a packet.
+			if(count == 0 && c != '!')
+            {
+              BT_Return = BT_Talk(c);
+							
+							
+							
+							//Test for reading flash memory
+							
+							if(BT_Return == 2) //read all logs
+							{
+								read_logs();
+								delay_ms(50);
+							}
+							if(BT_Return == 3) //erase logs
+							{
+								EraseLogs();
+								delay_ms(50);
+							}
+							
+							if(BT_Return == 4) //Write Test Log
+							{
+								WriteLogs(40000, "Test Log");
+								WriteLogs(50322, "Test Log");
+								WriteLogs(52645, "Test Log");
+								delay_ms(50);
+							}
+			continue;
+						}
+		
+				if(count < sizeof(packet))
+				{
+						packet[count++] = c;
+				}			
+				//reset count after all 6 bytes in packet are received
+				if(count >= sizeof(packet))
+				{
+					count = 0;
+				}
+		}
+}
+
+
 //*****************************************************************************
 // Program
 //*****************************************************************************
 
-// The name the module shows up as in the Bluefruit Connect app.
-#define BT_NAME "Package_Monitor"
+
 
 // Set up the clock, the UART0 debug console, and the Bluetooth UART.
 void init(void)
@@ -271,74 +371,73 @@ void init(void)
     // Enable processor interrupts.
     ROM_IntMasterEnable();
 }
-typedef struct {
-		uint32_t timestamp;
-		const char *msg;
-} Log;
-int main(void)
-{
-    uint8_t packet[6];          // packet being received
-    int count = 0;              // bytes received so far
-		int BT_Return = 1;
-		
-		static const Log test_log[] = {
-			{100, "Temp Breach"},
-			{250, "Temp Breach"},
-			{3000, "Impact"},
-			{25322, "Impact"},
-			{52645, "Temp Breach"}
-		};
-    init();
 
-    //UARTprintf("\nbluetooth_uart_example started :)\n");
 
-    BT_Config(BT_NAME);
-    UARTprintf("Connect to \"%s\" in the Bluefruit Connect app.\n", BT_NAME);
+//int main(void)
+//{
+//    init();  //Needed in actual Main
+//    BT_Config(BT_NAME); //Needed in actual Main
+//		update_log_address(); //update address on reset Needed in actual Main
+//    UARTprintf("Connect to \"%s\" in the Bluefruit Connect app.\n", BT_NAME);
+//		
+//	
+//	
+//	
+//	/*WriteLogs(100, "Temp Breach");
+//		WriteLogs(250, "Temp Breach");
+//		WriteLogs(3000, "Impact");
+//		WriteLogs(25322, "Impact");*/
+//		
+//    while(1)
+//    {
+//        BT_Incoming_Messages(); //Check buffer -> Needed in actual Main
+//			
+//			
+//			
+//			
+//			
+//        /*while(BT_RX_Available())
+//        {
+//            uint8_t c = BT_RX_Read();
 
-    while(1)
-    {
-			/* Debug testing:
-        // EXAMPLE 0: show every byte received over Bluetooth on the debug
-        // console, in hex (and as a character if it is printable).  Useful for
-        // seeing exactly what the app sends from any screen.  Comment out
-        // EXAMPLE 3 while using this one: both read the same received bytes.
-        while(BT_RX_Available())
-        {
-            uint8_t c = BT_RX_Read();
+//            // Wait for the '!' that starts a packet.
+//            if(count == 0 && c != '!')
+//            {
+//              BT_Return = BT_Talk(c);
+//							
+//							
+//							
+//							//Test for reading flash memory
+//							
+//							if(BT_Return == 2) //read all logs
+//							{
+//								read_logs();
+//								delay_ms(50);
+//								count = 0;
+//							}
+//							if(BT_Return == 3) //erase logs
+//							{
+//								EraseLogs();
+//								delay_ms(50);
+//								count = 0;
+//							}
+//							
+//							if(BT_Return == 4) //Write Test Log
+//							{
+//								WriteLogs(40000, "Test Log");
+//								WriteLogs(50322, "Test Log");
+//								WriteLogs(52645, "Test Log");
+//								delay_ms(50);
+//								count = 0;
+//							}
+//						
+//							
+//							
+//							continue;
+//						}
+//						
+//            packet[count++] = c;
 
-            if(c >= ' ' && c <= '~')
-            {
-                UARTprintf("0x%02x  '%c'\n", c, c);
-            }
-            else
-            {
-                UARTprintf("0x%02x\n", c);
-            }
-        }
-        */
-				
-				
-        while(BT_RX_Available())
-        {
-            uint8_t c = BT_RX_Read();
-
-            // Wait for the '!' that starts a packet.
-            if(count == 0 && c != '!')
-            {
-              BT_Return = BT_Talk(c);
-							if(BT_Return == 2)
-							{
-								for(uint32_t i = 0; i < (sizeof(test_log)/sizeof(test_log[0])); i++) //entire testlog array bytes divided by bytes of one element gives the number of elements
-								{
-									BT_Post_Log(test_log[i].timestamp, test_log[i].msg);
-								}
-								count = 0;
-							}
-							continue;
-            }
-						
-            packet[count++] = c;
-
-				}
-    }
-}
+//				}*/
+//    }
+//}
