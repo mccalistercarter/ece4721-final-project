@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#include "FlashMem.h"
+#include "BLE_Function.h"
 #include "system.h"
 #include "scheduler.h"
 #include "log.h"
@@ -18,8 +20,8 @@ int main(void)
 	// Initialize all of the individual subsystem modules (will come from headers)
 	// example: Temperature_Init(); or Acceleromemter_Init();
 	
-	// Log is initialized
-	Log_Init();
+	// Bluetooth initialization from BLE_Function.h
+	init();
 	
 	// Initialize the scheduler
 	Scheduler_Init();

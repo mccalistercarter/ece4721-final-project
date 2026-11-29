@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#include "BLE_Function.h"
+#include "FlashMem.h"
 #include "system.h"
 #include "scheduler.h"
 
@@ -12,7 +14,7 @@
 
 // Purposefully left configurable so they can change as the system develops
 #define ACCLEROMETER_PERIOD_MS 	20
-#define BLUETOOTH_PERIOD_MS			10
+#define BLUETOOTH_PERIOD_MS			500
 #define TEMPERATURE_PERIOD_MS		1000
 #define MAIN_SYSTEM_PERIOD_MS		50
 #define LED_PERIOD_MS						500 		// Debug
@@ -80,6 +82,7 @@ void Scheduler_Run(void)
 			last_bluetooth = time;
 			// Placeholder
 			// Bluetooth_Update();
+			BT_Incoming_Messages();
 		}
 		
 		// Debug to toggle LED every 500ms to ensure this file is running

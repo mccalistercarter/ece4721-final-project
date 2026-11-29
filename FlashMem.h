@@ -9,7 +9,7 @@
 #define Log_Space		1024U													//Size of total log space
 #define No_Log			0xFFFFFFFFU 									//empty log value
 #define Max_Logs		(Log_Space / sizeof(LogData)) //max amount of structs that fit in log space
-#define Msg_Len						16											//This must remain a multiple of 4 for WriteLogs to function
+#define Msg_Len						32											//This must remain a multiple of 4 for WriteLogs to function
 //4 byte timestamp + msg length gives total bytes per message. For 16, it's 4+16 = 20. 
 //For 1kb log memory: 1024/20 = 51 logs
 

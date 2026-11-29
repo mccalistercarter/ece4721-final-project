@@ -1,6 +1,8 @@
 // Main system file responsible for all hardware initialization
 // All system governing functions should be in here
 
+#include "BLE_Function.h"
+#include "FlashMem.h"
 #include "system.h"
 #include "log.h"
 #include <stdint.h>
@@ -48,9 +50,6 @@ void System_Init(void)
 		
 		// Enable global interrupts for SysTick as well as external interrupts for future use
 		IntMasterEnable();
-		
-		// Use the Green LED to indicate succesful system intialization for debugging and verification
-		// GPIOPinWrite(GPIO_PORTF_BASE, GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_3, GPIO_PIN_3);
 }
 
 // Small function to return millisecond count as needed, will be used in later scheduling tasks
@@ -106,14 +105,27 @@ static int32_t Absolute(int32_t value)
 // Log the finished event and raise the alert
 static void Report_Event(uint32_t type, int32_t value)
 {
+	// Call a message variable
+	char *message;
+	
 	last_event_type = type;
-	last_event_time = System_GetTickCount();
+	last_event_time = (System_GetTickCount() / 1000);
 	last_event_value = value;
 	
+	// Create a message based on the inputs
+	if (type == 1) {
+		message = "Too hot";
+	} else if (type == 2) {
+		message = "Accelerometer";
+	} else if (type == 3) {
+		message = "Too cold";
+	}
+	
 	// The log module decides where everything is stored, full log is currently ignored
-	Log_Add(last_event_type, last_event_time, last_event_value);
+	WriteLogs(last_event_time, message);
 	
 	// Placeholder for the Bluetooth alert, right now it is just a Blue LED
+	BT_Post_Log(value, message);
 }
 
 // Called by the scheduler, checks both of the flags
@@ -135,6 +147,7 @@ void MainSystem_Update(void)
 			accel_active = true;
 			accel_peak = strength;
 			// Placeholder: Bluetooth alert will be sent from here
+			BT_Post_Log(last_event_time, "Accelerometer Event Started");
 		}
 		else if (strength > accel_peak)
 		{
@@ -158,7 +171,7 @@ void MainSystem_Update(void)
 			temp_active = true;
 			temp_max = sim_temperature;
 			temp_min = sim_temperature;
-			// Placeholder: Bluetooth alert will be sent from here
+			BT_Post_Log(last_event_time, "Temperature Event Started");
 		}
 		else
 		{
