@@ -59,6 +59,8 @@
 #define TEMP_ALERT_LOW 		20.0f		// LED lower threshold
 #define N_SAMPLES    		16          // readings averaged per update [noise filtering]
 
+#define BUFFER_VAL      	0.25f 
+
 //================  TEMPERATURE STATES  ================//
 #define STATE_OK     0           // within limits
 #define STATE_COLD   1           // below TEMP_ALERT_LOW
@@ -198,18 +200,31 @@ void Timer0A_Periodic_Init(void)		// [timer_periodic_demo.c] but with tivware ap
 
 void TEMP_State(void)
 {
-	if (g_temp_c >= TEMP_ALERT_HIGH)
+    if (g_temp_state == STATE_HOT)
     {
-        g_temp_state = STATE_HOT;
+        if (g_temp_c < TEMP_ALERT_HIGH - BUFFER_VAL)    // must cool below buffer to leave hot state
+        {
+            g_temp_state = STATE_OK;
+        }
     }
-    else if (g_temp_c <= TEMP_ALERT_LOW)
+    else if (g_temp_state == STATE_COLD)
     {
-        g_temp_state = STATE_COLD;
+        if (g_temp_c > TEMP_ALERT_LOW + BUFFER_VAL)     // must warm above buffer to leave cold state
+        {
+            g_temp_state = STATE_OK;
+        }
     }
     else
     {
-        g_temp_state = STATE_OK;
-	}
+        if (g_temp_c >= TEMP_ALERT_HIGH)
+        {
+            g_temp_state = STATE_HOT;			// too hot
+        }
+        else if (g_temp_c <= TEMP_ALERT_LOW)
+        {
+            g_temp_state = STATE_COLD;			// too cold
+        }
+    }
 }
 
 uint32_t TEMP_Update(void)	// moved from main()
@@ -234,18 +249,18 @@ uint32_t TEMP_Update(void)	// moved from main()
 	return 0;									// a bad reading
 }
 
-void LEDS_Update(void)	// moved from main()
+void LEDS_Update(void)
 {
 	//---Temperature thresholds---//
-    if (g_temp_c >= TEMP_ALERT_HIGH)		// hot
+    if (g_temp_state == STATE_HOT)					// hot
 	{
 		GPIOPinWrite(GPIO_PORTF_BASE, LEDS, RED_LED);
 	}	
-    else if (g_temp_c <= TEMP_ALERT_LOW)	// cold
+    else if (g_temp_state == STATE_COLD)			// cold
 	{
 		GPIOPinWrite(GPIO_PORTF_BASE, LEDS, BLUE_LED);
 	}
-	else
+	else											// in between
 	{
 		GPIOPinWrite(GPIO_PORTF_BASE, LEDS, GREEN_LED);
 	}
