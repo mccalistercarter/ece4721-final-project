@@ -6,6 +6,43 @@
 
 #include <stdint.h>
 #include "lis3dh.h"
+#include <stdbool.h>
+
+//Set impact threshold in mg, can be changed from 3000 im just guessing here
+#define IMPACT_THRESHOLD_MG  3000
+
+// Latched flag: set here, cleared only by the system/scheduler.
+static bool    impact_flag    = false;
+static int32_t impact_peak_sq = 0;     // largest |a|^2 seen since the last clear (mg^2)
+
+// Call after every LIS3DH_ReadXYZ(). Uses the squared magnitude so no sqrt is needed:
+//   |a|^2 = x^2 + y^2 + z^2  compared with  threshold^2
+// Largest possible value: 3 x 16000^2 = 768,000,000, which fits in int32 (max ~2.1 billion).
+
+void Impact_Check(int16_t x, int16_t y, int16_t z)
+{
+    int32_t mag_sq = (int32_t)x * x + (int32_t)y * y + (int32_t)z * z;
+
+    if(mag_sq > (int32_t)IMPACT_THRESHOLD_MG * IMPACT_THRESHOLD_MG)
+    {
+        impact_flag = true;                 // stays true until cleared
+        if(mag_sq > impact_peak_sq)
+        {
+            impact_peak_sq = mag_sq;        // remember the strongest hit
+        }
+    }
+}
+
+bool    Impact_Detected(void)  { return impact_flag; }
+
+int32_t Impact_PeakSq(void)    { return impact_peak_sq; }
+
+// The scheduler/system calls this after it has handled the event.
+void Impact_Clear(void)
+{
+    impact_flag    = false;
+    impact_peak_sq = 0;
+}
 
 uint8_t LIS3DH_ReadID(const LIS3DH_Bus *bus)
 {
