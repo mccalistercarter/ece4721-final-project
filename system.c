@@ -2,6 +2,7 @@
 // All system governing functions should be in here
 
 #include "system.h"
+#include "log.h"
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -60,10 +61,13 @@ uint32_t System_GetTickCount(void)
 
 // Main system logic (this is a simpler version pre-integration)
 // Check each of the sensor's flags and on only a new bad reading is it logged and alerted
+#define	EVENT_TEMP_HOT		1
+#define EVENT_ACCEL				2
+#define EVENT_TEMP_COLD		3
 
-#define LOG_SIZE			10
-#define	EVENT_TEMP		1
-#define EVENT_ACCEL		2
+// Placeholder temperature limits in degrees C, will come from the temperature subsystem most likely
+#define TEMP_HIGH_LIMIT 	8
+#define TEMP_LOW_LIMIT		2
 
 // This is a simple debug LED standing in for Bluetoooth alerts
 #define BLUE_LED GPIO_PIN_2
@@ -75,35 +79,39 @@ volatile int32_t sim_temperature = 0;
 volatile bool sim_accelerometer_bad = false;
 volatile int32_t sim_accel = 0;
 
-// Remember if bad readings were reported, so only one event is logged at a time
-static bool temp_reported = false;
-static bool accel_reported = false;
+// Event tracking
+// Active means a flag is currently high and en event is active
+static bool temp_active = false;
+static int32_t temp_max = 0;
+static int32_t temp_min = 0;
 
-// Simple log in RAM, the entry number is spread across three arrays
-volatile uint32_t log_type[LOG_SIZE];
-volatile uint32_t log_time[LOG_SIZE];
-volatile int32_t log_value[LOG_SIZE];
-volatile uint32_t log_count= 0;
+static bool accel_active = false;
+static int32_t accel_peak = 0;
 
-// Most recent event, easy to watch in the debugger
+// Most recent event, made to be easier to watch in the debugger
 volatile uint32_t last_event_type = 0;
 volatile uint32_t last_event_time = 0;
 volatile int32_t last_event_value = 0;
 
-// Log the event and raise the alert
+// Absolute value function used to rank how strong an impact is
+static int32_t Absolute(int32_t value)
+{
+	if (value < 0)
+	{
+		return -value;
+	}
+	return value;
+}
+
+// Log the finished event and raise the alert
 static void Report_Event(uint32_t type, int32_t value)
 {
 	last_event_type = type;
 	last_event_time = System_GetTickCount();
 	last_event_value = value;
 	
-	if (log_count < LOG_SIZE)
-	{
-		log_type[log_count] = last_event_type;
-		log_time[log_count] = last_event_time;
-		log_value[log_count] = value;
-		log_count++;
-	}
+	// The log module decides where everything is stored, full log is currently ignored
+	Log_Add(last_event_type, last_event_time, last_event_value);
 	
 	// Placeholder for the Bluetooth alert, right now it is just a Blue LED
 }
@@ -111,33 +119,72 @@ static void Report_Event(uint32_t type, int32_t value)
 // Called by the scheduler, checks both of the flags
 void MainSystem_Update(void)
 {
+	int32_t strength;
+	
 	// Placeholder: replace with real subsystem calls later
 	// Example: accel_bad = !Accelerometer_GetStatus();
 	
+	// Accelerometer: peak is the strongest impact seen while the flag is high
 	if (sim_accelerometer_bad)
 	{
-		if (!accel_reported)
+		strength = Absolute(sim_accel);
+		
+		if (!accel_active)
 		{
-			Report_Event(EVENT_ACCEL, sim_accel);
-			accel_reported = true;
+			// Create a new event
+			accel_active = true;
+			accel_peak = strength;
+			// Placeholder: Bluetooth alert will be sent from here
+		}
+		else if (strength > accel_peak)
+		{
+			// Same event but with a stronger impact
+			accel_peak = strength;
 		}
 	}
-	else
+	else if (accel_active)
 	{
-		accel_reported = false;		// Back to normal, the next reading is a new event
+		// Flag dropped meaning the event is over
+		Report_Event(EVENT_ACCEL, accel_peak);
+		accel_active = false;
 	}
 	
+	// Temperature: track both the high and low while the flag is high
 	if (sim_temperature_bad)
 	{
-		if (!temp_reported)
+		if (!temp_active)
 		{
-			Report_Event(EVENT_TEMP, sim_temperature);
-			temp_reported = true;
+			// New event
+			temp_active = true;
+			temp_max = sim_temperature;
+			temp_min = sim_temperature;
+			// Placeholder: Bluetooth alert will be sent from here
+		}
+		else
+		{
+			// Same event, keep the extremes
+			if (sim_temperature > temp_max)
+			{
+				temp_max = sim_temperature;
+			}
+			if (sim_temperature < temp_min)
+			{
+				temp_min = sim_temperature;
+			}
 		}
 	}
-	else
+	else if (temp_active)
 	{
-		temp_reported = false;
+		// The flag dropped meaning the event is over, log whichever limit was crossed
+		if (temp_max > TEMP_HIGH_LIMIT)
+		{
+			Report_Event(EVENT_TEMP_HOT, temp_max);
+		}
+		if (temp_min < TEMP_LOW_LIMIT)
+		{
+			Report_Event(EVENT_TEMP_COLD, temp_min);
+		}
+		temp_active = false;
 	}
 	
 	// Debug: Blue LED is on while at least one sensor is reporting bad

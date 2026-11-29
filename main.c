@@ -6,6 +6,7 @@
 
 #include "system.h"
 #include "scheduler.h"
+#include "log.h"
 
 // Other subsystem headers will be called here as well
 
@@ -16,6 +17,9 @@ int main(void)
 	
 	// Initialize all of the individual subsystem modules (will come from headers)
 	// example: Temperature_Init(); or Acceleromemter_Init();
+	
+	// Log is initialized
+	Log_Init();
 	
 	// Initialize the scheduler
 	Scheduler_Init();
