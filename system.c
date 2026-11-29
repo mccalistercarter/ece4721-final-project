@@ -5,7 +5,7 @@
 #include "FlashMem.h"
 #include "system.h"
 #include "log.h"
-#include "acceleromter.h"
+#include "accelerometer.h"
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -124,11 +124,6 @@ void MainSystem_Update(void)
 	int32_t strength;
 	bool accel_bad;
 
-	// Accelerometer: peak is the strongest impact seen while the flag is high
-	if (sim_accelerometer_bad)
-	{
-		strength = Absolute(sim_accel);
-		
 	// Accelerometer: read the latched impact flag, then clear it so the next
 	// 50 ms window starts fresh. The peak must be read BEFORE clearing.
 	accel_bad = Accelerometer_ImpactDetected();
@@ -202,7 +197,7 @@ void MainSystem_Update(void)
 	}
 	
 	// Debug: Blue LED is on while at least one sensor is reporting bad
-	if (sim_accelerometer_bad || sim_temperature_bad)
+	if (accel_bad || sim_temperature_bad)
 	{
 		GPIOPinWrite(GPIO_PORTF_BASE, BLUE_LED, BLUE_LED);
 	}
