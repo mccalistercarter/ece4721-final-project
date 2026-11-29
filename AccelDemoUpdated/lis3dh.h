@@ -9,6 +9,11 @@
 #define LIS3DH_H
 
 #include <stdint.h>
+#include <stdbool.h>
+void    Impact_Check(int16_t x, int16_t y, int16_t z);
+bool    Impact_Detected(void);
+int32_t Impact_PeakSq(void);
+void    Impact_Clear(void);
 
 // LIS3DH registers used by this example (see the LIS3DH datasheet) 
 // THIS IS CHANGED TO SUPPORT THE MPU6500 ACCEL
