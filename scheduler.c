@@ -12,6 +12,8 @@
 #include "inc/hw_memmap.h"
 #include "driverlib/gpio.h"
 
+#include "accelerometer.h"
+
 // Purposefully left configurable so they can change as the system develops
 #define ACCLEROMETER_PERIOD_MS 	20
 #define BLUETOOTH_PERIOD_MS			500
@@ -60,8 +62,7 @@ void Scheduler_Run(void)
 		if ((uint32_t)(time - last_accel) >= ACCLEROMETER_PERIOD_MS)
 		{
 			last_accel = time;
-			// Placeholder: would be updated from the specific subsection
-			// Acclerometer_Update();
+			Accelerometer_Update();
 		}
 		
 		if ((uint32_t)(time - last_temperature) >= TEMPERATURE_PERIOD_MS)
