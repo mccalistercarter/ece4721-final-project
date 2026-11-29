@@ -5,6 +5,7 @@
 #include "FlashMem.h"
 #include "system.h"
 #include "log.h"
+#include "acceleromter.h"
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -75,8 +76,7 @@ uint32_t System_GetTickCount(void)
 // Will be removed once the real subsystems are integrated
 volatile bool sim_temperature_bad	= false;
 volatile int32_t sim_temperature = 0;
-volatile bool sim_accelerometer_bad = false;
-volatile int32_t sim_accel = 0;
+
 
 // Event tracking
 // Active means a flag is currently high and en event is active
@@ -91,16 +91,6 @@ static int32_t accel_peak = 0;
 volatile uint32_t last_event_type = 0;
 volatile uint32_t last_event_time = 0;
 volatile int32_t last_event_value = 0;
-
-// Absolute value function used to rank how strong an impact is
-static int32_t Absolute(int32_t value)
-{
-	if (value < 0)
-	{
-		return -value;
-	}
-	return value;
-}
 
 // Log the finished event and raise the alert
 static void Report_Event(uint32_t type, int32_t value)
@@ -132,21 +122,30 @@ static void Report_Event(uint32_t type, int32_t value)
 void MainSystem_Update(void)
 {
 	int32_t strength;
-	
-	// Placeholder: replace with real subsystem calls later
-	// Example: accel_bad = !Accelerometer_GetStatus();
-	
+	bool accel_bad;
+
 	// Accelerometer: peak is the strongest impact seen while the flag is high
 	if (sim_accelerometer_bad)
 	{
 		strength = Absolute(sim_accel);
 		
+	// Accelerometer: read the latched impact flag, then clear it so the next
+	// 50 ms window starts fresh. The peak must be read BEFORE clearing.
+	accel_bad = Accelerometer_ImpactDetected();
+	if (accel_bad)
+	{
+		strength = Accelerometer_GetPeakMg();   // strongest hit this window, in mg
+		Accelerometer_ClearImpact();
+	}
+
+	// Peak is the strongest impact seen while impacts keep happening
+	if (accel_bad)
+	{
 		if (!accel_active)
 		{
 			// Create a new event
 			accel_active = true;
 			accel_peak = strength;
-			// Placeholder: Bluetooth alert will be sent from here
 			BT_Post_Log(last_event_time, "Accelerometer Event Started");
 		}
 		else if (strength > accel_peak)
@@ -157,11 +156,13 @@ void MainSystem_Update(void)
 	}
 	else if (accel_active)
 	{
-		// Flag dropped meaning the event is over
+		// A full window with no new impact means the event is over
 		Report_Event(EVENT_ACCEL, accel_peak);
 		accel_active = false;
 	}
-	
+		
+//////////////////////////////////////////////////////////////////////////////
+		
 	// Temperature: track both the high and low while the flag is high
 	if (sim_temperature_bad)
 	{
