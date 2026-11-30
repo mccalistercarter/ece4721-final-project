@@ -311,20 +311,20 @@ void BT_Incoming_Messages(void)
 							if(BT_Return == 2) //read all logs
 							{
 								read_logs();
-								delay_ms(50);
 							}
 							if(BT_Return == 3) //erase logs
 							{
 								EraseLogs();
-								delay_ms(50);
 							}
 							
 							if(BT_Return == 4) //Write Test Log
 							{
+								delay_ms(15);
 								WriteLogs(40000, 40, "Test Log");
+								delay_ms(15);
 								WriteLogs(50322, 60, "Test Log");
+								delay_ms(15);
 								WriteLogs(52645, 100, "Test Log");
-								delay_ms(50);
 							}
 			continue;
 						}
