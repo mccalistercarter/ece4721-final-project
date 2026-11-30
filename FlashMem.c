@@ -33,16 +33,17 @@ void update_log_address(void)
 					return;
 				}
 	}
-	//logNext = FLASH_Address;		//Option for memory wrap around on reset
+	//logNext = 0;		//Option for memory wrap around on reset, but will need to push into more than one sector of memory and update logic
 }
 
 
 
-int32_t WriteLogs(uint32_t timestamp, const char *msg)
+int32_t WriteLogs(uint32_t timestamp, uint32_t value, const char *msg)
 {
 	LogData log;
 	memset(&log, 0xFF, sizeof(log));
 	log.timestamp = timestamp;
+	log.value = value;
 	
 	if(msg != NULL)
 	{
@@ -59,12 +60,13 @@ int32_t WriteLogs(uint32_t timestamp, const char *msg)
 	//main or location returned to should retry if a failure happens
 	if(logNext >= Max_Logs)
 	{
+		//logNext = 0;		//Option for memory wrap around on reset, but will need to push into more than one sector of memory and update logic
 		return -2; //logs are full
 	}
 	
 	uint32_t log_address = FLASH_Address + (logNext * sizeof(LogData));
 	
-	if(FlashProgram((uint32_t *)&log, log_address, byteSize) != 0) //Test for failure and write log
+	if(FlashProgram((uint32_t *)&log, log_address, byteSize) != 0) //Test for failure and write log.
 	{
 		return -1;											//Flash Program failed. So log was not entered.
 	}
