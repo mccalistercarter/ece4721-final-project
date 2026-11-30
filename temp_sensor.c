@@ -45,11 +45,6 @@
 
 #include "temp_sensor.h"
 
-//================  TIMING  ================//
-#define F_CLK        16000000UL                   // default internal osc (no PLL configured)
-#define PERIOD_MS    250UL                        // interrupt (and flag) every 250 ms
-#define RELOAD       ((F_CLK/1000UL)*PERIOD_MS)   // ticks in PERIOD_MS = 4,000,000
-
 //================  THERMISTOR PARAMETERS  ================//
 #define R_FIXED      10000.0f    // series resistor (top of divider), ohms
 #define R0           10000.0f    // thermistor resistance at 25 C (assumed, unmarked part)
@@ -57,17 +52,11 @@
 #define T0_K         298.15f     // 25 C in kelvin
 #define ADC_MAX      4095.0f     // 12-bit ADC 
 
-#define TEMP_ALERT_HIGH 	29.0f       // LED higher threshold [NEW - replaces demo's count >= 2048]
-#define TEMP_ALERT_LOW 		20.0f		// LED lower threshold
+#define TEMP_ALERT_HIGH 	75.0f       // LED higher threshold [NEW - replaces demo's count >= 2048]
+#define TEMP_ALERT_LOW 		65.0f		// LED lower threshold
 #define N_SAMPLES    		16          // readings averaged per update [noise filtering]
 
 #define BUFFER_VAL      	0.25f
-
-//================  PINS  ================//
-#define RED_LED   	GPIO_PIN_1		//PF1
-#define BLUE_LED   	GPIO_PIN_2		//PF2
-#define GREEN_LED 	GPIO_PIN_3		//PF3
-#define LEDS      	(RED_LED | BLUE_LED | GREEN_LED)
 
 #define ADC_SEQ		 3			 // sampler sequencer 3
 #define VREF_MV      3300UL      //reference voltage in millivolts
@@ -79,91 +68,57 @@ volatile float g_rt;               	// thermistor resistance, ohms
 volatile float g_temp_c;           	// temperature, C
 volatile float g_temp_f;           	// temperature, F
 
-volatile uint32_t g_ticks = 0;
-volatile uint32_t g_newsample = 0;
 volatile uint32_t g_alertflag = 0;
 volatile uint32_t g_alertcount = 0;
 volatile uint32_t g_temp_state = STATE_OK;
 
 uint32_t g_prev_state = STATE_OK;
-volatile uint32_t g_alert_state = STATE_OK;
+volatile uint32_t g_alertstate = STATE_OK;
 
-void LEDS_Init(void);
-void ADC0_SS3_Init(void);
+void Temperature_Init(void);
 uint32_t ADC0_Read(void);
-void LEDS_Update(void);
 uint32_t TEMP_Update(void);
 void TEMP_State(void); 
-void Timer0A_Periodic_Init(void);
 
-//=== THE TIMER INTERRUPT ===//
-void TIMER0A_Handler(void)			// referenced from timer_periodic_demo.c
+void Temperature_Sample(void)
 {
-	TimerIntClear(TIMER0_BASE, TIMER_TIMA_TIMEOUT);		// clear the timeout flag
-	g_newsample = 1;
-	g_ticks++;											// count interrupts
+    if (TEMP_Update())
+    {
+        TEMP_State();
+
+        if (g_temp_state != g_prev_state)
+        {
+            g_prev_state = g_temp_state;
+
+            if (g_temp_state != STATE_OK)
+            {
+                g_alertstate = g_temp_state;
+                g_alertflag = 1;
+                g_alertcount++;
+            }
+        }
+    }
 }
 
-int main(void)
-{
-	LEDS_Init();
-    ADC0_SS3_Init();
-	Timer0A_Periodic_Init();
-	IntMasterEnable();				// make sure interrupts are globally enabled
-
-    while (1)
-	{
-	    if (g_newsample)
-	    {
-			g_newsample = 0;
-	
-			if (TEMP_Update())
-	      	{
-				TEMP_State();
-	       		LEDS_Update();
-	
-				if (g_temp_state != g_prev_state)
-				{
-					g_prev_state = g_temp_state;
-	
-					if (g_temp_state != STATE_OK)
-					{
-						g_alert_state = g_temp_state;
-						g_alertflag = 1;
-						g_alertcount++;
-					}
-				}
-			}
-		}
-	}
-}
-
-void LEDS_Init(void)
-{
-	//Port F output - LED [this was moved out of main for organization]
-    SysCtlPeripheralEnable(SYSCTL_PERIPH_GPIOF);
-	while (!SysCtlPeripheralReady(SYSCTL_PERIPH_GPIOF)) {}
-	GPIOPinTypeGPIOOutput(GPIO_PORTF_BASE, LEDS);
-	GPIOPinWrite(GPIO_PORTF_BASE, LEDS, 0);
-}
-
-//---Configure ADC0 SS3: single sample of AIN0, processor (software) trigger---//
-void ADC0_SS3_Init(void) // [adc_sensor_demo.c] but with tivware api
+void Temperature_Init(void)
 {
     SysCtlPeripheralEnable(SYSCTL_PERIPH_GPIOE);
-    while (!SysCtlPeripheralReady(SYSCTL_PERIPH_GPIOE)) {}
+    SysCtlPeripheralReset(SYSCTL_PERIPH_ADC0);
+		SysCtlPeripheralEnable(SYSCTL_PERIPH_ADC0);
+		SysCtlDelay(100000);
+		ADCClockConfigSet(ADC0_BASE, ADC_CLOCK_SRC_PIOSC | ADC_CLOCK_RATE_FULL, 1);
+	
+		uint32_t t = 100000;
+		while (!SysCtlPeripheralReady(SYSCTL_PERIPH_ADC0) && t--) { }
+		if (t == 0) { return; }   // ADC not ready, skip setup
 
-	SysCtlPeripheralEnable(SYSCTL_PERIPH_ADC0);
-    while (!SysCtlPeripheralReady(SYSCTL_PERIPH_ADC0)) {}
-
-    // PE3 -> analog input: alt function ON, digital OFF, analog mode ON
     GPIOPinTypeADC(GPIO_PORTE_BASE, GPIO_PIN_3);
 
-	ADCSequenceDisable(ADC0_BASE, ADC_SEQ);
-	ADCSequenceConfigure(ADC0_BASE, ADC_SEQ, ADC_TRIGGER_PROCESSOR, 0);
-	ADCSequenceStepConfigure(ADC0_BASE, ADC_SEQ, 0, ADC_CTL_CH0 | ADC_CTL_IE | ADC_CTL_END);
-	ADCSequenceEnable(ADC0_BASE, ADC_SEQ);
-	ADCIntClear(ADC0_BASE, ADC_SEQ);
+    ADCSequenceDisable(ADC0_BASE, ADC_SEQ);
+    ADCSequenceConfigure(ADC0_BASE, ADC_SEQ, ADC_TRIGGER_PROCESSOR, 0);
+    ADCSequenceStepConfigure(ADC0_BASE, ADC_SEQ, 0, ADC_CTL_CH0 | ADC_CTL_IE | ADC_CTL_END);
+    ADCSequenceEnable(ADC0_BASE, ADC_SEQ);
+    ADCIntClear(ADC0_BASE, ADC_SEQ);
 }
 
 //---Software-trigger one conversion and return the 12-bit result---//
@@ -178,46 +133,29 @@ uint32_t ADC0_Read(void) // [adc_sensor_demo.c] but with tivware api
     return result & 0XFFF; // from result = ADC0_SSFIFO3 & 0xFFF;
 }
 
-//---TIMER0A: 32-bit periodic, interrupt every PERIOD_MS---//
-void Timer0A_Periodic_Init(void)		// [timer_periodic_demo.c] but with tivware api
-{
-	SysCtlPeripheralEnable(SYSCTL_PERIPH_TIMER0);             	// enable the TIMER0 clock
-    while (!SysCtlPeripheralReady(SYSCTL_PERIPH_TIMER0)) { }  	// wait until the timer is ready
-
-    TimerDisable(TIMER0_BASE, TIMER_A);                        	// disable Timer A while we configure it
-    TimerConfigure(TIMER0_BASE, TIMER_CFG_PERIODIC);          	// 32-bit timer mode, periodic, count-down, auto-reload
-    TimerLoadSet(TIMER0_BASE, TIMER_A, RELOAD - 1);            	// reload value: period = (TAILR+1)/f_clk -> N+1 rule
-    TimerIntClear(TIMER0_BASE, TIMER_TIMA_TIMEOUT);            	// clear any stale time-out flag
-    TimerIntEnable(TIMER0_BASE, TIMER_TIMA_TIMEOUT);          	// enable the time-out interrupt in the timer
-
-    IntEnable(INT_TIMER0A);                                    	// enable TIMER0A in the NVIC
-
-	TimerEnable(TIMER0_BASE, TIMER_A);							// start timer A
-}
-
 void TEMP_State(void)
 {
     if (g_temp_state == STATE_HOT)
     {
-        if (g_temp_c < TEMP_ALERT_HIGH - BUFFER_VAL)    // must cool below buffer to leave hot state
+        if (g_temp_f < TEMP_ALERT_HIGH - BUFFER_VAL)    // must cool below buffer to leave hot state
         {
             g_temp_state = STATE_OK;
         }
     }
     else if (g_temp_state == STATE_COLD)
     {
-        if (g_temp_c > TEMP_ALERT_LOW + BUFFER_VAL)     // must warm above buffer to leave cold state
+        if (g_temp_f > TEMP_ALERT_LOW + BUFFER_VAL)     // must warm above buffer to leave cold state
         {
             g_temp_state = STATE_OK;
         }
     }
     else
     {
-        if (g_temp_c >= TEMP_ALERT_HIGH)
+        if (g_temp_f >= TEMP_ALERT_HIGH)
         {
             g_temp_state = STATE_HOT;			// too hot
         }
-        else if (g_temp_c <= TEMP_ALERT_LOW)
+        else if (g_temp_f <= TEMP_ALERT_LOW)
         {
             g_temp_state = STATE_COLD;			// too cold
         }
@@ -244,21 +182,4 @@ uint32_t TEMP_Update(void)	// moved from main()
 		return 1;								// a good reading
     }
 	return 0;									// a bad reading
-}
-
-void LEDS_Update(void)
-{
-	//---Temperature thresholds---//
-    if (g_temp_state == STATE_HOT)					// hot
-	{
-		GPIOPinWrite(GPIO_PORTF_BASE, LEDS, RED_LED);
-	}	
-    else if (g_temp_state == STATE_COLD)			// cold
-	{
-		GPIOPinWrite(GPIO_PORTF_BASE, LEDS, BLUE_LED);
-	}
-	else											// in between
-	{
-		GPIOPinWrite(GPIO_PORTF_BASE, LEDS, GREEN_LED);
-	}
 }

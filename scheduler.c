@@ -8,6 +8,7 @@
 #include "FlashMem.h"
 #include "system.h"
 #include "scheduler.h"
+#include "temp_sensor.h"
 
 #include "inc/hw_memmap.h"
 #include "driverlib/gpio.h"
@@ -15,7 +16,7 @@
 // Purposefully left configurable so they can change as the system develops
 #define ACCLEROMETER_PERIOD_MS 	20
 #define BLUETOOTH_PERIOD_MS			500
-#define TEMPERATURE_PERIOD_MS		1000
+#define TEMPERATURE_PERIOD_MS		500
 #define MAIN_SYSTEM_PERIOD_MS		50
 #define LED_PERIOD_MS						500 		// Debug
 
@@ -67,8 +68,8 @@ void Scheduler_Run(void)
 		if ((uint32_t)(time - last_temperature) >= TEMPERATURE_PERIOD_MS)
 		{
 			last_temperature = time;
-			// Placeholder
-			// Temperature_Update();
+			// Update the temperature sample
+			Temperature_Sample();
 		}
 		
 		if ((uint32_t)(time - last_main_system) >= MAIN_SYSTEM_PERIOD_MS)
@@ -86,10 +87,10 @@ void Scheduler_Run(void)
 		}
 		
 		// Debug to toggle LED every 500ms to ensure this file is running
-		//if ((uint32_t)(time - last_led) >= LED_PERIOD_MS)
-		//{
-		//	last_led = time;
-		//	led_state = !led_state;
-		//	GPIOPinWrite(GPIO_PORTF_BASE, RED_LED, led_state ? RED_LED : 0);
-		//}
+		if ((uint32_t)(time - last_led) >= LED_PERIOD_MS)
+		{
+			last_led = time;
+			led_state = !led_state;
+			GPIOPinWrite(GPIO_PORTF_BASE, RED_LED, led_state ? RED_LED : 0);
+		}
 }

@@ -4,6 +4,7 @@
 #include "BLE_Function.h"
 #include "FlashMem.h"
 #include "system.h"
+#include "temp_sensor.h"
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -63,25 +64,19 @@ uint32_t System_GetTickCount(void)
 #define EVENT_ACCEL				2
 #define EVENT_TEMP_COLD		3
 
-// Placeholder temperature limits in degrees C, will come from the temperature subsystem most likely
-#define TEMP_HIGH_LIMIT 	8
-#define TEMP_LOW_LIMIT		2
-
 // This is a simple debug LED standing in for Bluetoooth alerts
 #define BLUE_LED GPIO_PIN_2
 
 // Placeholders to practice simulated sensors: change these in the watch window
 // Will be removed once the real subsystems are integrated
-volatile bool sim_temperature_bad	= false;
-volatile int32_t sim_temperature = 0;
 volatile bool sim_accelerometer_bad = false;
 volatile int32_t sim_accel = 0;
+volatile int32_t temp_value = 0;
+static uint32_t temp_event_type = 0; 	// EVENT_TYPE_HOT or EVENT_TYPE_COLD
 
 // Event tracking
 // Active means a flag is currently high and en event is active
 static bool temp_active = false;
-static int32_t temp_max = 0;
-static int32_t temp_min = 0;
 
 static bool accel_active = false;
 static int32_t accel_peak = 0;
@@ -146,7 +141,7 @@ void MainSystem_Update(void)
 			accel_active = true;
 			accel_peak = strength;
 			// Placeholder: Bluetooth alert will be sent from here
-			BT_Post_Log(last_event_time, accel_peak, "Accelerometer Event Started");
+			BT_Post_Log(System_GetTickCount() / 1000, accel_peak, "Accelerometer Event Started");
 		}
 		else if (strength > accel_peak)
 		{
@@ -161,52 +156,51 @@ void MainSystem_Update(void)
 		accel_active = false;
 	}
 	
-	// Temperature: track both the high and low while the flag is high
-	if (sim_temperature_bad)
-	{
-		if (!temp_active)
-		{
-			// New event
-			temp_active = true;
-			temp_max = sim_temperature;
-			temp_min = sim_temperature;
-			BT_Post_Log(last_event_time, sim_temperature, "Temperature Event Started");
-		}
-		else
-		{
-			// Same event, keep the extremes
-			if (sim_temperature > temp_max)
-			{
-				temp_max = sim_temperature;
-			}
-			if (sim_temperature < temp_min)
-			{
-				temp_min = sim_temperature;
-			}
-		}
-	}
-	else if (temp_active)
-	{
-		// The flag dropped meaning the event is over, log whichever limit was crossed
-		if (temp_max > TEMP_HIGH_LIMIT)
-		{
-			Report_Event(EVENT_TEMP_HOT, temp_max);
-		}
-		if (temp_min < TEMP_LOW_LIMIT)
-		{
-			Report_Event(EVENT_TEMP_COLD, temp_min);
-		}
-		temp_active = false;
-	}
-	
-	// Debug: Blue LED is on while at least one sensor is reporting bad
-	if (sim_accelerometer_bad || sim_temperature_bad)
-	{
-		GPIOPinWrite(GPIO_PORTF_BASE, BLUE_LED, BLUE_LED);
-	}
-	else
-	{
-		GPIOPinWrite(GPIO_PORTF_BASE, BLUE_LED, 0);
-	}
+
+// Temperature: track the highest or lowest temperature during an event
+if (g_temp_state != STATE_OK)
+{
+    if (!temp_active)
+    {
+        // A new temperature event has started
+        temp_active = true;
+        temp_value = (int32_t)g_temp_f;
+
+        if (g_temp_state == STATE_COLD)
+        {
+            temp_event_type = EVENT_TEMP_COLD;
+            BT_Post_Log(System_GetTickCount() / 1000, temp_value, "Temp Event: Too Cold");
+        }
+        else
+        {
+            temp_event_type = EVENT_TEMP_HOT;
+            BT_Post_Log(System_GetTickCount() / 1000, temp_value, "Temp Event: Too Hot");
+        }
+    }
+    else
+    {
+        // Continue tracking the extreme
+        if (temp_event_type == EVENT_TEMP_COLD)
+        {
+            if ((int32_t)g_temp_f < temp_value)
+            {
+                temp_value = (int32_t)g_temp_f;
+            }
+        }
+        else
+        {
+            if ((int32_t)g_temp_f > temp_value)
+            {
+                temp_value = (int32_t)g_temp_f;
+            }
+        }
+    }
+}
+else if (temp_active)
+{
+    // Temperature is back in range, log the extreme that was reached
+    Report_Event(temp_event_type, temp_value);
+    temp_active = false;
+}
 	
 }
