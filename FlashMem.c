@@ -1,3 +1,8 @@
+// FlashMem.C
+// To write/erase logs in flash memory
+// Uses an index number to keep track of where in memory to write to
+// Currently handles full memory by not writing until erased
+
 #include "FlashMem.h"
 #include <stdbool.h>
 #include <stdint.h>
