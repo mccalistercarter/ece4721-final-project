@@ -4,6 +4,8 @@
 #include "BLE_Function.h"
 #include "FlashMem.h"
 #include "system.h"
+#include "log.h"
+#include "accelerometer.h"
 #include "temp_sensor.h"
 #include <stdint.h>
 #include <stdbool.h>
@@ -86,16 +88,6 @@ volatile uint32_t last_event_type = 0;
 volatile uint32_t last_event_time = 0;
 volatile int32_t last_event_value = 0;
 
-// Absolute value function used to rank how strong an impact is
-static int32_t Absolute(int32_t value)
-{
-	if (value < 0)
-	{
-		return -value;
-	}
-	return value;
-}
-
 // Log the finished event and raise the alert
 static void Report_Event(uint32_t type, int32_t value)
 {
@@ -126,15 +118,20 @@ static void Report_Event(uint32_t type, int32_t value)
 void MainSystem_Update(void)
 {
 	int32_t strength;
-	
-	// Placeholder: replace with real subsystem calls later
-	// Example: accel_bad = !Accelerometer_GetStatus();
-	
-	// Accelerometer: peak is the strongest impact seen while the flag is high
-	if (sim_accelerometer_bad)
+	bool accel_bad;
+
+	// Accelerometer: read the latched impact flag, then clear it so the next
+	// 50 ms window starts fresh. The peak must be read BEFORE clearing.
+	accel_bad = Accelerometer_ImpactDetected();
+	if (accel_bad)
 	{
-		strength = Absolute(sim_accel);
-		
+		strength = Accelerometer_GetPeakMg();   // strongest hit this window, in mg
+		Accelerometer_ClearImpact();
+	}
+
+	// Peak is the strongest impact seen while impacts keep happening
+	if (accel_bad)
+	{
 		if (!accel_active)
 		{
 			// Create a new event
@@ -151,7 +148,7 @@ void MainSystem_Update(void)
 	}
 	else if (accel_active)
 	{
-		// Flag dropped meaning the event is over
+		// A full window with no new impact means the event is over
 		Report_Event(EVENT_ACCEL, accel_peak);
 		accel_active = false;
 	}
