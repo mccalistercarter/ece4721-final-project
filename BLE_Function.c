@@ -1,12 +1,10 @@
 // BLE_Function.C
+// Based on ECE 4721 Bluetooth demo
+// Functions pulled from demo are commented in the header file
+
 //
 // Talks to an Adafruit Bluefruit LE UART Friend.  The module's mode
 // switch must be on UART.  At startup the module is named BT_NAME;
-//
-// UART0 is a debug console on the USB virtual serial port (115,200 8-N-1);
-// use UARTprintf() to print to it.
-//
-//
 // Keil uVision version: builds with Arm Compiler 6 (or 5).  The vector table
 // and stack are in startup_keil.s.
 
@@ -121,16 +119,16 @@ uint8_t BT_RX_Read(void)
 }
 
 //Takes data and posts it to phone. Data deconstructed from struct in main
-void BT_Post_Log(uint32_t timestamp, const char *msg)
+void BT_Post_Log(uint32_t timestamp, uint32_t value, const char *msg)
 {
-	char msg_store[64]; 
+	char msg_store[64]; //does this have to increase with the addition of value?
 	
 	if(msg == NULL)
 	{
 		return;
 	}
 	
-	snprintf(msg_store, sizeof(msg_store), "[%lu] %s\r\n", (unsigned long)timestamp, msg);
+	snprintf(msg_store, sizeof(msg_store), "[%lu] [%lu] %s\r\n", (unsigned long)timestamp, (unsigned long) value, msg);
 	BT_TX_String(msg_store);
 	
 }
@@ -213,12 +211,13 @@ void BT_Config(const char *name)
 #define MAX_LINE_LEN 64
 char line[MAX_LINE_LEN];
 unsigned long line_len = 0;
-//Gets message from phone and compares commands. Returns 2 if logs need to be extracted
+//Gets message from phone and compares commands. 
+//Returns 2 if logs need to be extracted. Returns 3 if logs need to be erased. Returns 4 if adding test logs.
 int BT_Talk(char c)
 {
 	if(c =='\r' || c == '\n')
 	{
-		line[line_len] = '\0';
+		line[line_len] = '\0'; //Setting null terminator
 		if(line_len > 0)
 		{
 			if(strcmp(line, "Logs") == 0) 
@@ -257,12 +256,12 @@ int BT_Talk(char c)
 	return 1;
 }
 
-
+//Pulls all logs from memory and posts them via Bluetooth
 void read_logs(void)
 {
 	const LogData *Logs = (const LogData *)FLASH_Address; //Pointer to the array of logs in memory
 	
-	for(uint32_t i=0; i<Max_Logs; i++)
+	for(uint32_t i=0; i<Max_Logs; i++) //Max_Logs prevents breaking out into non-approved memory locations
 	{
 				const LogData *current = &Logs[i];
 				
@@ -283,7 +282,7 @@ void read_logs(void)
 					}
 				}
 				test_msg[j] = '\0'; //set to terminal value. Either it wasn't there or it's overwritten
-				BT_Post_Log(current->timestamp, test_msg); 
+				BT_Post_Log(current->timestamp, current->value, test_msg); 
 				delay_ms(15);
 	}
 	
@@ -291,11 +290,12 @@ void read_logs(void)
 }
 
 //function wrapper for the BT_RX_Available so it can work with other sensors in scheduler
+//This was previously used in a local main for testing BT
 void BT_Incoming_Messages(void)
 {
 		static uint8_t packet[6];          // packet being received
     static uint32_t count = 0;              // bytes received so far
-		int BT_Return = 1;
+		int BT_Return = 1;								//Value for what kind of command is received from BT
 		while(BT_RX_Available())
 		{
 			uint8_t c = BT_RX_Read();
@@ -321,9 +321,9 @@ void BT_Incoming_Messages(void)
 							
 							if(BT_Return == 4) //Write Test Log
 							{
-								WriteLogs(40000, "Test Log");
-								WriteLogs(50322, "Test Log");
-								WriteLogs(52645, "Test Log");
+								WriteLogs(40000, 40, "Test Log");
+								WriteLogs(50322, 60, "Test Log");
+								WriteLogs(52645, 100, "Test Log");
 								delay_ms(50);
 							}
 			continue;
