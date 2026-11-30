@@ -4,7 +4,6 @@
 #include "BLE_Function.h"
 #include "FlashMem.h"
 #include "system.h"
-#include "log.h"
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -122,10 +121,10 @@ static void Report_Event(uint32_t type, int32_t value)
 	}
 	
 	// The log module decides where everything is stored, full log is currently ignored
-	WriteLogs(last_event_time, message);
+	WriteLogs(last_event_time, value, message);
 	
 	// Placeholder for the Bluetooth alert, right now it is just a Blue LED
-	BT_Post_Log(value, message);
+	BT_Post_Log(last_event_time, value, message);
 }
 
 // Called by the scheduler, checks both of the flags
@@ -147,7 +146,7 @@ void MainSystem_Update(void)
 			accel_active = true;
 			accel_peak = strength;
 			// Placeholder: Bluetooth alert will be sent from here
-			BT_Post_Log(last_event_time, "Accelerometer Event Started");
+			BT_Post_Log(last_event_time, accel_peak, "Accelerometer Event Started");
 		}
 		else if (strength > accel_peak)
 		{
@@ -171,7 +170,7 @@ void MainSystem_Update(void)
 			temp_active = true;
 			temp_max = sim_temperature;
 			temp_min = sim_temperature;
-			BT_Post_Log(last_event_time, "Temperature Event Started");
+			BT_Post_Log(last_event_time, sim_temperature, "Temperature Event Started");
 		}
 		else
 		{

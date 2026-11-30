@@ -9,7 +9,7 @@ void BT_TX_Byte(uint8_t c);
 void BT_TX_String(const char *s);
 uint32_t BT_RX_Available(void);
 uint8_t BT_RX_Read(void);
-void BT_Post_Log(uint32_t timestamp, const char *msg);
+void BT_Post_Log(uint32_t timestamp, uint32_t value, const char *msg);
 void BT_IntHandler(void);
 void UART1_Handler(void);
 void delay_ms(uint32_t ms);

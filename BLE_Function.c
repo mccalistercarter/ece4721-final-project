@@ -121,16 +121,16 @@ uint8_t BT_RX_Read(void)
 }
 
 //Takes data and posts it to phone. Data deconstructed from struct in main
-void BT_Post_Log(uint32_t timestamp, const char *msg)
+void BT_Post_Log(uint32_t timestamp, uint32_t value, const char *msg)
 {
-	char msg_store[64]; 
+	char msg_store[64]; //does this have to increase with the addition of value?
 	
 	if(msg == NULL)
 	{
 		return;
 	}
 	
-	snprintf(msg_store, sizeof(msg_store), "[%lu] %s\r\n", (unsigned long)timestamp, msg);
+	snprintf(msg_store, sizeof(msg_store), "[%lu] [%lu] %s\r\n", (unsigned long)timestamp, (unsigned long) value, msg);
 	BT_TX_String(msg_store);
 	
 }
@@ -283,7 +283,7 @@ void read_logs(void)
 					}
 				}
 				test_msg[j] = '\0'; //set to terminal value. Either it wasn't there or it's overwritten
-				BT_Post_Log(current->timestamp, test_msg); 
+				BT_Post_Log(current->timestamp, current->value, test_msg); 
 				delay_ms(15);
 	}
 	
@@ -321,9 +321,9 @@ void BT_Incoming_Messages(void)
 							
 							if(BT_Return == 4) //Write Test Log
 							{
-								WriteLogs(40000, "Test Log");
-								WriteLogs(50322, "Test Log");
-								WriteLogs(52645, "Test Log");
+								WriteLogs(40000, 40, "Test Log");
+								WriteLogs(50322, 60, "Test Log");
+								WriteLogs(52645, 100, "Test Log");
 								delay_ms(50);
 							}
 			continue;
