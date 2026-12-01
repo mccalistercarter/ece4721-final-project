@@ -1,4 +1,7 @@
-// lis3dh.h - LIS3DH accelerometer driver
+// lis3dh.h - LIS3DH accelerometer driver EDITED FROM IN CLASS DEMO
+// Changes include replacing LIS3DH registers to MPU6500 registers 
+// This includes: (WHO_AM_I 0x75, PWR_MGMT_1 0x6B, ACCEL_CONFIG 0x1C, data 0x3B, ID 0x70).
+// All function names kept the same from the demo
 //
 // The driver only knows about LIS3DH registers.  It doesn't know whether the
 // sensor is on I2C or SPI: it reads and writes registers through a "bus",
