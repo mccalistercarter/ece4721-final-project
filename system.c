@@ -4,13 +4,12 @@
 #include "BLE_Function.h"
 #include "FlashMem.h"
 #include "system.h"
-#include "log.h"
 #include "accelerometer.h"
 #include "temp_sensor.h"
 #include <stdint.h>
 #include <stdbool.h>
 
-// TivaWare libraries, more will be included as necessary
+// TivaWare libraries
 #include "inc/hw_memmap.h"
 #include "driverlib/sysctl.h"
 #include "driverlib/gpio.h"
@@ -20,7 +19,7 @@
 // 16 MHz System Clock
 #define SYSTEM_CLOCK_HZ 16000000
 
-// Define a 1ms SysTick clock for now to be used (may be changed)
+// Define a 1ms SysTick clock to be used throughout
 #define SYSTICK_FREQUENCY 1000
 
 // Variable to be used as millisecond counter
@@ -60,27 +59,21 @@ uint32_t System_GetTickCount(void)
 		return system_tick;
 }
 
-// Main system logic (this is a simpler version pre-integration)
+// Main system logic
 // Check each of the sensor's flags and on only a new bad reading is it logged and alerted
 #define	EVENT_TEMP_HOT		1
 #define EVENT_ACCEL				2
 #define EVENT_TEMP_COLD		3
 
-// This is a simple debug LED standing in for Bluetoooth alerts
-#define BLUE_LED GPIO_PIN_2
-
-// Placeholders to practice simulated sensors: change these in the watch window
-// Will be removed once the real subsystems are integrated
-volatile bool sim_accelerometer_bad = false;
-volatile int32_t sim_accel = 0;
+// Variables for the watch window
 volatile int32_t temp_value = 0;
 static uint32_t temp_event_type = 0; 	// EVENT_TYPE_HOT or EVENT_TYPE_COLD
 
 // Event tracking
 // Active means a flag is currently high and en event is active
 static bool temp_active = false;
-
 static bool accel_active = false;
+
 static int32_t accel_peak = 0;
 
 // Most recent event, made to be easier to watch in the debugger
@@ -110,7 +103,7 @@ static void Report_Event(uint32_t type, int32_t value)
 	// The log module decides where everything is stored, full log is currently ignored
 	WriteLogs(last_event_time, value, message);
 	
-	// Placeholder for the Bluetooth alert, right now it is just a Blue LED
+	// Send the Bluetooth alerts
 	BT_Post_Log(last_event_time, value, message);
 }
 
@@ -120,12 +113,12 @@ void MainSystem_Update(void)
 	int32_t strength;
 	bool accel_bad;
 
-	// Accelerometer: read the latched impact flag, then clear it so the next
-	// 50 ms window starts fresh. The peak must be read BEFORE clearing.
+	// Accelerometer: read the latched impact flag, then clear it so the next window starts fresh
+	// The peak must be read before clearing
 	accel_bad = Accelerometer_ImpactDetected();
 	if (accel_bad)
 	{
-		strength = Accelerometer_GetPeakMg();   // strongest hit this window, in mg
+		strength = Accelerometer_GetPeakMg();   // Strongest hit this window measured in mg
 		Accelerometer_ClearImpact();
 	}
 
@@ -137,7 +130,8 @@ void MainSystem_Update(void)
 			// Create a new event
 			accel_active = true;
 			accel_peak = strength;
-			// Placeholder: Bluetooth alert will be sent from here
+			
+			// Send the Bluetooth alert
 			BT_Post_Log(System_GetTickCount() / 1000, accel_peak, "Accelerometer Event Started");
 		}
 		else if (strength > accel_peak)

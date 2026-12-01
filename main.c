@@ -8,11 +8,8 @@
 #include "BLE_Function.h"
 #include "system.h"
 #include "scheduler.h"
-#include "log.h"
 #include "accelerometer.h"
 #include "temp_sensor.h"
-
-// Other subsystem headers will be called here as well
 
 int main(void) 
 {
@@ -25,7 +22,7 @@ int main(void)
 	// Bluetooth initialization
 	init();
 
-	// I2C0 + MPU6500 accelerometer initialization at Â±16 g
+	// I2C0 + MPU6500 accelerometer initialization at ±16 g
 	Accelerometer_Init();
 	
 	// Initialize the scheduler

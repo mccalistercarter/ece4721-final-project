@@ -1,5 +1,4 @@
 // Main scheduler controlling firmware operation and timing
-// Left mostly open for now with plans to fully integrate following each subsystem's completion
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -20,7 +19,7 @@
 #define BLUETOOTH_PERIOD_MS			500
 #define TEMPERATURE_PERIOD_MS		500
 #define MAIN_SYSTEM_PERIOD_MS		50
-#define LED_PERIOD_MS						500 		// Debug
+#define LED_PERIOD_MS						500 		// Debug LED (Red light must be blinking to know scheduler is running)
 
 // For debugging to confirm the scheudler is running
 #define RED_LED GPIO_PIN_1
@@ -69,7 +68,6 @@ void Scheduler_Run(void)
 		if ((uint32_t)(time - last_temperature) >= TEMPERATURE_PERIOD_MS)
 		{
 			last_temperature = time;
-			// Update the temperature sample
 			Temperature_Sample();
 		}
 		
@@ -82,8 +80,6 @@ void Scheduler_Run(void)
 		if ((uint32_t)(time - last_bluetooth) >= BLUETOOTH_PERIOD_MS)
 		{
 			last_bluetooth = time;
-			// Placeholder
-			// Bluetooth_Update();
 			BT_Incoming_Messages();
 		}
 		
