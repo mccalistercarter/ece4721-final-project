@@ -1,4 +1,6 @@
-// lis3dh.c - LIS3DH accelerometer driver
+// lis3dh.c - LIS3DH accelerometer driver (CODE EDITED FROM IN CLASS DEMO)
+// Only new changes are the address for the MPU6500 -> 0x68
+// Deleted reg | 0x80 auto increment line as the MPU6500 has it built in
 //
 // Nothing in this file depends on the bus.  Every register access goes
 // through bus->read_registers() or bus->write_register(), which call the
