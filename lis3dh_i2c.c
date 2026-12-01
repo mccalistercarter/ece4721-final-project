@@ -1,4 +1,7 @@
-// lis3dh_i2c.c - I2C bus for the LIS3DH driver
+// lis3dh_i2c.c - I2C bus for the LIS3DH driver (CODE EDITED FROM IN CLASS DEMO)
+// Only new changes are the address for the MPU6500 -> 0x68
+// Deleted reg | 0x80 auto increment line as the MPU6500 has it built in
+// Kept most comments as they are useful explanation
 //
 // I2C0: PB2 = SCL, PB3 = SDA, 100 kHz.  The LIS3DH's address is 0x18 (SDO
 // left unconnected).  The pull-up resistors are on the Adafruit board.
