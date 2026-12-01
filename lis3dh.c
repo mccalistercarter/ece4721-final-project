@@ -1,6 +1,8 @@
 // lis3dh.c - LIS3DH accelerometer driver (CODE EDITED FROM IN CLASS DEMO)
-// Only new changes are the address for the MPU6500 -> 0x68
-// Deleted reg | 0x80 auto increment line as the MPU6500 has it built in
+// File now acts as the accelerometer driver with changes for LIS3DH_Init() which
+// configures the wake up from sleep and +/- 16 g configuration
+// Changes to the LIS3DH_ReadXYZ() rewritten for sending the high byte first (big endian)
+// this is unique to the MPU6500.
 //
 // Nothing in this file depends on the bus.  Every register access goes
 // through bus->read_registers() or bus->write_register(), which call the
@@ -11,7 +13,7 @@
 #include <stdbool.h>
 
 
-uint8_t LIS3DH_ReadID(const LIS3DH_Bus *bus)
+uint8_t LIS3DH_ReadID(const LIS3DH_Bus *bus) //Kept the same from demo
 {
     uint8_t id;
 
@@ -19,7 +21,7 @@ uint8_t LIS3DH_ReadID(const LIS3DH_Bus *bus)
     return id;
 }
 
-void LIS3DH_Init(const LIS3DH_Bus *bus) //Configured for MPU6500
+void LIS3DH_Init(const LIS3DH_Bus *bus) //Configured for MPU6500 (CHANGED FROM DEMO)
 {
     // PWR_MGMT_1 = 0x00:
     //   The MPU6500 starts in SLEEP mode (bit 6 = 1) and outputs nothing.
@@ -33,7 +35,7 @@ void LIS3DH_Init(const LIS3DH_Bus *bus) //Configured for MPU6500
     bus->write_register(LIS3DH_ACCEL_CONFIG, 0x18);
 }
 
-void LIS3DH_ReadXYZ(const LIS3DH_Bus *bus, int16_t *x, int16_t *y, int16_t *z) //Configured for MPU6500 
+void LIS3DH_ReadXYZ(const LIS3DH_Bus *bus, int16_t *x, int16_t *y, int16_t *z) //Configured for MPU6500 (CHANGED FROM DEMO) 
 {
     uint8_t data[6];
     int16_t raw_x, raw_y, raw_z;
