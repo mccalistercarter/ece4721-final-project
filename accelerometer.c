@@ -1,6 +1,7 @@
 // accelerometer.c - Impact detection module for the package monitor (Ported from the I2C in class demo as specified below)
 //
-// Uses the class I2C demo's driver (lis3dh.c, ported to the MPU6500) and bus
+// Utilizes much of the lis3dh.c logic and bus
+// Most of the math for the accelerometer reading is done in this file or calls functions from other headers.
 // (lis3dh_i2c.c). This file adds the project logic: an impact is any reading
 // whose total acceleration is above IMPACT_THRESHOLD_MG.
 
